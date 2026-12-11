@@ -2,9 +2,7 @@
 
 **Play PowerPoint presentations in a web browser.**
 
-web-pptx-player opens a `.pptx` file and plays it like PowerPoint's slide show: slide by slide,
-with animations, transitions, sound and video. It only plays presentations; it can't edit them.
-
+web-pptx-player is a powerpoint pptx player: it can handle slides, animations, transitions, sound and video.
 It is written in Rust and runs in the browser as WebAssembly. No plugin is needed, and nothing is
 converted on a server.
 
