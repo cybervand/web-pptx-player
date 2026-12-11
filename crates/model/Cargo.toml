@@ -1,0 +1,18 @@
+[package]
+name = "web-pptx-player-model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Document model: presentations, masters, layouts, slides, shapes, text, themes, transitions, animations (web-pptx-player; from DeckCraft)"
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-drawingml = { workspace = true }
+web-pptx-player-geom = { workspace = true }
+web-pptx-player-color = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+unicode-segmentation = { workspace = true }

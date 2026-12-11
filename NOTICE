@@ -1,0 +1,38 @@
+web-pptx-player
+Copyright (c) 2026 the web-pptx-player contributors.
+Licensed under the MIT License or the Apache License, Version 2.0, at your option
+(LICENSE-MIT, LICENSE-APACHE).
+
+Derived from DeckCraft
+
+The crates in crates/ come from DeckCraft v0.20.0 (https://github.com/storytold/deckcraft,
+release commit 99f845c6, from main 274ec864ec), Copyright (c) 2026 ArtCraft Team and the DeckCraft
+contributors, licensed under the MIT License or the Apache License, Version 2.0. web-pptx-player
+is not DeckCraft and is not made or endorsed by the ArtCraft Team; the DeckCraft and ArtCraft
+names and logos are theirs.
+
+Changes from DeckCraft v0.20.0:
+- The crates are renamed from deckcraft-<name> to web-pptx-player-<name>.
+- SVG pictures: a field for a picture's SVG in the model, carried by the .pptx converter, and
+  drawn by the renderer through craft-svg (crates/render/src/svg.rs is new).
+- DeckCraft's .pptx integration tests that drive its editor (deckcraft-engine) are left out; the
+  rest are kept.
+- Four font and text tests that need DeckCraft's built-in font collection are marked #[ignore]
+  (run them with CRAFT_FONTS_DIR set and --ignored).
+- player/ (the browser player) is new.
+
+craft-libs
+
+vendor/craft-libs/drawingml is craft-drawingml from craft-libs
+(https://github.com/storytold/craft-libs, rev 8fa4db64a9bb943520259ea95331a303ba788f21),
+Copyright (c) 2026 ArtCraft Team and the craft-libs contributors, licensed under the MIT License
+or the Apache License, Version 2.0 (vendor/craft-libs/LICENSE-MIT, LICENSE-APACHE), with one
+change in src/read.rs: a picture with only an SVG is kept. The other craft-libs crates are used
+unchanged as pinned dependencies.
+
+Third-party material
+
+- Ubuntu Light, the fonts crate's last-resort face (through the epaint_default_fonts crate):
+  Ubuntu Font Licence 1.0.
+- Test fonts in crates/render/tests/fixtures and crates/fonts/tests/fixtures (colr-squares.ttf,
+  legacy-regular.ttf, legacy-semibold.ttf): made by the DeckCraft contributors, CC0-1.0.

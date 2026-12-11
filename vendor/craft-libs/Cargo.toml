@@ -1,0 +1,18 @@
+# A local patch of one craft-libs crate, used through [patch] in the root Cargo.toml.
+#
+# drawingml/ is craft-libs crates/drawingml at rev 8fa4db64a9bb943520259ea95331a303ba788f21 (the
+# rev the workspace pins) with one change in src/read.rs, `blip_fill`: a picture that has only an
+# SVG (`asvg:svgBlip` and no regular `r:embed`) is kept, with the SVG as its picture. Upstream
+# drops such pictures while reading, but PowerPoint shows them, and some templates have them
+# (logos and lettering in layouts). A test for it is in src/part.rs. To be offered upstream; remove this folder and the
+# [patch] entry when craft-libs has it.
+#
+# Everything else, craft-xml included, still comes from the pinned craft-libs rev. drawingml's
+# manifest spells out what it inherits from the craft-libs workspace, so it reads the same from
+# here and from the root workspace. This file only lets its tests run on their own:
+#
+#   cd vendor/craft-libs && cargo test -p craft-drawingml
+
+[workspace]
+resolver = "3"
+members = ["drawingml"]

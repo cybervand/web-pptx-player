@@ -1,0 +1,31 @@
+[package]
+name = "web-pptx-player-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Renderer: slides, layouts and masters to pixels (vello_cpu): fills, outlines, effects, pictures, text, tables, charts (web-pptx-player; from DeckCraft)"
+
+[lints]
+workspace = true
+
+[dependencies]
+web-pptx-player-geom = { workspace = true }
+web-pptx-player-color = { workspace = true }
+craft-metafile = { workspace = true }
+craft-svg = { workspace = true, features = ["draw"] }
+web-pptx-player-model = { workspace = true }
+web-pptx-player-anim = { workspace = true }
+web-pptx-player-fonts = { workspace = true }
+web-pptx-player-text = { workspace = true }
+vello_cpu = { workspace = true }
+vello_common = { workspace = true }
+image = { workspace = true }
+log = { workspace = true }
+kurbo = { workspace = true }
+skrifa = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+vello_cpu = { workspace = true, features = ["multithreading"] }
+
+[dev-dependencies]
+craft-metafile = { workspace = true, features = ["write"] }

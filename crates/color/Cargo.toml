@@ -1,0 +1,12 @@
+[package]
+name = "web-pptx-player-color"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Colour: RGB/HSL, theme colour slots, DrawingML-style colour transforms (web-pptx-player; from DeckCraft)"
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-drawingml = { workspace = true }

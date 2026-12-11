@@ -1,0 +1,25 @@
+[package]
+name = "web-pptx-player-text"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Text layout: runs to shaped glyph lines with bullets, indents, spacing, alignment, anchoring, autofit and caret hit testing (web-pptx-player; from DeckCraft)"
+
+[lints]
+workspace = true
+
+[dependencies]
+web-pptx-player-model = { workspace = true }
+web-pptx-player-geom = { workspace = true }
+web-pptx-player-color = { workspace = true }
+web-pptx-player-fonts = { workspace = true }
+unicode-linebreak = { workspace = true }
+unicode-segmentation = { workspace = true }
+unicode-bidi = { workspace = true }
+# Unconditional: `is_valid`/`weekday` use chrono on every target, including wasm32.
+# Only the wasm-safe `std` baseline here (inherited from the workspace entry).
+chrono = { workspace = true }
+
+# The local clock for date fields (no clock on wasm: fields keep their saved text).
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+chrono = { workspace = true, features = ["clock"] }

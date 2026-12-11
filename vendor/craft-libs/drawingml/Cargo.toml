@@ -1,0 +1,20 @@
+[package]
+name = "craft-drawingml"
+description = "DrawingML (ECMA-376 part 1, chapter 20) pieces shared by PPTX, DOCX and XLSX: EMU units and shape transforms, colours and colour transforms, preset shape geometry, custom geometry and text warps"
+# craft-libs inherits these from its workspace; written out here (see ../Cargo.toml).
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+rust-version = "1.95"
+repository = "https://github.com/storytold/craft-libs"
+
+[dependencies]
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+craft-xml = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
+kurbo = "0.13"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+craft-testkit = { git = "https://github.com/storytold/craft-libs", rev = "8fa4db64a9bb943520259ea95331a303ba788f21", version = "0.1.0" }
+serde_json = "1"

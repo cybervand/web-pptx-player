@@ -1,0 +1,8 @@
+# Build with build.ps1 (Docker), or `trunk build --release` from this directory.
+# Only the .wasm and its .js glue are used; a page loads them itself (no Trunk loader), so it can
+# show download progress.
+[build]
+target = "index.html"
+dist = "../dist/trunk"
+public_url = "./"
+filehash = false

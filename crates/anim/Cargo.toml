@@ -1,0 +1,14 @@
+[package]
+name = "web-pptx-player-anim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Slide show timing: animation sequences, per-shape animation state over time, and transition frame layouts (web-pptx-player; from DeckCraft)"
+
+[lints]
+workspace = true
+
+[dependencies]
+web-pptx-player-model = { workspace = true }
+web-pptx-player-geom = { workspace = true }
+serde = { workspace = true }

@@ -1,0 +1,7 @@
+craft-libs
+Copyright (c) 2026 ArtCraft Team and the craft-libs contributors.
+Licensed under the MIT License or the Apache License, Version 2.0, at your option
+(LICENSE-MIT, LICENSE-APACHE).
+
+drawingml/ is craft-libs' crates/drawingml at rev 8fa4db64a9bb943520259ea95331a303ba788f21, with
+the change described in Cargo.toml.
