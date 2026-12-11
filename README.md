@@ -7,7 +7,7 @@ It is written in Rust and runs in the browser as WebAssembly. No plugin is neede
 converted on a server.
 
 > **Status: early.** It plays our full test presentation correctly, but the API will still
-> change. An example page and a test presentation are not in the repository yet.
+> change. A test presentation is not in the repository yet.
 
 ## What it can do
 
@@ -15,8 +15,12 @@ converted on a server.
   (PNG, JPEG, GIF, WebP, TIFF, BMP, EMF, WMF and SVG).
 - **Slide show:** clicks, animations, triggers, transitions (Morph included), automatic timings,
   hyperlinks and hidden slides.
-- **Sound and video:** played by the browser's own `<audio>` and `<video>` elements. The player
-  tells your page what to play, where on the slide, and how (volume, loop, trimming).
+- **Sound and video, with their own controls:** played by the browser's own `<audio>` and
+  `<video>` elements, so every format the browser knows works.
+  - Videos get a control bar: play/pause, position and time, volume and full screen.
+  - Sounds get a play/pause button over their icon. When one starts, its waveform pops up below
+    it, to scrub along, with the time.
+  - Videos can be set to wait for the viewer instead of starting by themselves.
 - **Fonts:** your page provides the font files the presentation uses. None are built in, apart
   from one fallback.
 - **Smooth playback:**
@@ -40,13 +44,72 @@ converted on a server.
    `<canvas>`.
 3. Clicks and key presses go to the player, which works out what happens next, just as PowerPoint
    would.
-4. When something has to happen outside the canvas, the player reports an event and your page
-   handles it:
-   - a sound or video to play or stop;
-   - a web link to open;
-   - the end of the presentation.
+4. When something has to happen outside the canvas, the player reports an event:
+   - a sound or video to play or stop, which `media.js` plays and puts controls on;
+   - a web link to open, and the end of the presentation, which your page handles.
 
 ## Using it in a page
+
+The build puts everything a page needs in `dist/mixed`, including `example.html`, a complete
+page that plays a `.pptx` you choose. Serve the folder over HTTP (browsers don't run these from
+`file://`) and open `example.html`.
+
+A page needs a canvas with an empty element over it for the sound and video controls:
+
+```html
+<link rel="stylesheet" href="media.css">
+<div style="position: relative">
+  <canvas id="canvas"></canvas>
+  <div id="media"></div>
+</div>
+```
+
+```js
+import { PlayerWorker } from './player.js';
+import { MediaLayer } from './media.js';
+
+const canvas = document.getElementById('canvas');
+const player = new PlayerWorker();                   // the player, in a Web Worker
+const media = new MediaLayer(document.getElementById('media'), {
+  bytes: id => player.mediaData(id),                 // the presentation's own sounds and videos
+  report: (id, state) => player.mediaState(id, state),
+  activate: ev => player.click(ev.rect[0] + ev.rect[2] / 2, ev.rect[1] + ev.rect[3] / 2),
+});
+player.onEvents = events => {
+  media.handle(events);                              // sound and video
+  for (const ev of events) if (ev.type === 'open') window.open(ev.url, '_blank', 'noopener');
+};
+
+// pptxBytes, fontBytes: ArrayBuffers, e.g. from fetch(…).then(r => r.arrayBuffer())
+player.init({ canvas, deck: pptxBytes, fonts: [fontBytes], width: 1280 });
+await player.step('deck');                           // opened: player.info has the slides
+player.prepare();                                    // draw the first slide
+await player.step('frame');
+player.start();
+
+canvas.addEventListener('click', e => {
+  const r = canvas.getBoundingClientRect();
+  player.click((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+});
+document.addEventListener('keydown', e => {
+  if (media.ownsKey(e.target)) return;               // the arrow keys belong to a slider
+  if (e.key === 'ArrowRight') player.next();
+  if (e.key === 'ArrowLeft') player.prev();
+});
+```
+
+**The parts:**
+
+| File | What it does |
+| --- | --- |
+| `player.js` | `PlayerWorker`: runs the player in a Web Worker, drawing with WebGL2 where it can. Commands (`next`, `prev`, `goto`, `click`, `resize`, …) and answers (`onEvents`, `onStatus`, `status()`, `snapshot()`, …). |
+| `media.js` | `MediaLayer`: plays the sounds and videos and draws their controls. Options: videos that wait for the viewer (`holdAutoVideo`), the sound bar (`audio: { seek, waveform, timeFrom, alwaysShowBar }`), the texts (`labels`, for another language), and where media comes from (`source`, `bytes`). |
+| `media.css` | The controls' look. Change it with CSS variables such as `--wpp-accent`, `--wpp-control-bg` and `--wpp-focus`. |
+| `worker.js` | The worker itself; `PlayerWorker` starts it. |
+
+### Using the player directly
+
+Without the worker and the media layer, a page can drive the player itself:
 
 ```js
 import init, { PptxPlayer, addFont } from './web-pptx-player.js';
@@ -67,7 +130,7 @@ const now = () => performance.now() / 1000;         // the player counts in seco
 function tick() {
   if (player.frame(now(), width)) player.draw(ctx);
   for (const event of JSON.parse(player.events())) {
-    // event.type is "play", "toggle" or "stop" (sound and video), "open" (a link) or "end"
+    // "play", "toggle", "stop", "clips", "clipShown" (sound and video), "open" (a link), "end"
   }
   requestAnimationFrame(tick);
 }
@@ -111,8 +174,14 @@ nothing else is installed.
 pwsh -File player/build.ps1
 ```
 
-This writes `web-pptx-player_bg.wasm`, `web-pptx-player.js` and `manifest.json` to
-`dist/mixed`. The first build takes several minutes; later ones are faster.
+This writes to `dist/mixed`:
+
+- `web-pptx-player_bg.wasm` and `web-pptx-player.js`: the player;
+- `player.js`, `worker.js`, `media.js` and `media.css`: the page side;
+- `example.html`: the example page;
+- `manifest.json`: the player's file sizes, for a page that shows download progress.
+
+The first build takes several minutes; later ones are faster.
 
 To run the tests (needs Rust):
 
@@ -125,6 +194,7 @@ cargo test --workspace
 | Folder | What it is |
 | --- | --- |
 | `player/` | The player: the slide show (`src/player.rs`) and the calls your page uses (`src/web.rs`) |
+| `web/` | The page side: the player in a Web Worker, sound and video with their controls, the example page |
 | `crates/pptx` | Reads (and writes) `.pptx` files |
 | `crates/model` | The presentation in memory: slides, shapes, text, themes |
 | `crates/render` | Draws slides into pictures |
