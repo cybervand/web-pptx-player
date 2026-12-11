@@ -18,8 +18,12 @@ No fonts are compiled in (no CRAFT_FONTS_DIR): the page hands the player the fon
 at run time (addFont).
 
 Output: <Out> (default dist\<variant> in this checkout)
-  web-pptx-player_bg.wasm, web-pptx-player.js, manifest.json (file names, sizes and gzipped
-  sizes, for a page that shows download progress)
+  web-pptx-player_bg.wasm, web-pptx-player.js   the player and its JavaScript glue
+  worker.js, player.js, media.js, media.css      the page side (web/): the player in a Web Worker,
+                                                 and sound and video with their controls
+  example.html                                   a plain page that plays a .pptx
+  manifest.json                                  the player's file sizes, plain and gzipped, for a
+                                                 page that shows download progress
 
   pwsh -File player/build.ps1                    # mixed: what a page serves
   pwsh -File player/build.ps1 -Variant names     # same code, no wasm-opt: keeps function names
@@ -75,6 +79,7 @@ start=`$(date +%s)
 CARGO_BUILD_JOBS=$Jobs trunk build --release --config /tmp/Trunk.toml --dist /tmp/dist /tmp/index.html 2>&1 | grep -v '^\s*Compiling ' | tail -n 15
 echo "build took `$(( `$(date +%s) - start )) s"
 cp /tmp/dist/web-pptx-player_bg.wasm /tmp/dist/web-pptx-player.js /out/
+cp /src/web/worker.js /src/web/player.js /src/web/media.js /src/web/media.css /src/web/example.html /out/
 w=`$(stat -c %s /out/web-pptx-player_bg.wasm); j=`$(stat -c %s /out/web-pptx-player.js)
 wg=`$(gzip -6 -c /out/web-pptx-player_bg.wasm | wc -c); jg=`$(gzip -6 -c /out/web-pptx-player.js | wc -c)
 v=`$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)

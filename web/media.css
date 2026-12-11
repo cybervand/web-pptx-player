@@ -1,0 +1,116 @@
+/* Sound and video controls for web-pptx-player (media.js).
+   Change the look by setting these variables on the overlay or any parent. */
+.wpp-media {
+  --wpp-control-bg: rgba(26, 26, 26, .8);    /* control bars and the sound button */
+  --wpp-control-fg: #fff;                     /* icons and text on them */
+  --wpp-accent: #fff;                         /* the played part of sliders and waveforms */
+  --wpp-track: rgba(255, 255, 255, .35);      /* the rest of them */
+  --wpp-hover: rgba(255, 255, 255, .15);      /* a button under the pointer */
+  --wpp-focus: #4c9ffe;                       /* keyboard focus ring */
+  --wpp-bigplay-bg: rgba(26, 26, 26, .7);     /* a waiting video's large play button */
+  --wpp-bigplay-hover: rgba(26, 26, 26, .9);
+  --wpp-radius: 8px;
+  --wpp-font-size: 12px;
+  --wpp-audio-size: 40px;                     /* the sound button's smallest diameter (it covers the icon) */
+  --wpp-audio-button-bg: rgb(38, 38, 38);     /* the sound button (solid, so the icon doesn't show through) */
+  --wpp-audio-wave: 140px;                    /* the waveform's width */
+
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.wpp-media [hidden] { display: none !important; }
+.wpp-media button { font: inherit; }
+.wpp-media button:focus-visible, .wpp-media input:focus-visible, .wpp-wave:focus-visible {
+  outline: 3px solid var(--wpp-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Sliders (video position and volume, a sound's plain position slider) ---- */
+.wpp-media input[type=range] {
+  --p: 0%;
+  appearance: none;
+  -webkit-appearance: none;
+  height: 4px;
+  margin: 0;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--wpp-accent) var(--p), var(--wpp-track) var(--p));
+  cursor: pointer;
+}
+.wpp-media input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--wpp-accent);
+  box-shadow: 0 0 0 2px rgba(26, 26, 26, .4);
+}
+.wpp-media input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--wpp-accent); }
+.wpp-time { color: var(--wpp-control-fg); font-size: var(--wpp-font-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---- A video ---- */
+.wpp-vid { position: absolute; pointer-events: auto; background: #000; container-type: inline-size; }
+.wpp-vid video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
+.wpp-vctl {
+  position: absolute; left: 8px; right: 8px; bottom: 8px;
+  display: flex; align-items: center; gap: 8px; padding: 4px 12px;
+  color: var(--wpp-control-fg); font-size: var(--wpp-font-size);
+  background: var(--wpp-control-bg); border-radius: var(--wpp-radius);
+  transition: opacity .2s ease;
+}
+.wpp-vid.wpp-idle:not(:focus-within) .wpp-vctl { opacity: 0; }
+.wpp-vid.wpp-idle:not(:focus-within) video { cursor: none; }
+.wpp-vctl button {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0;
+  color: var(--wpp-control-fg); background: none; border: 0; border-radius: calc(var(--wpp-radius) / 2); cursor: pointer;
+}
+.wpp-vctl button:hover { background: var(--wpp-hover); }
+.wpp-vctl .wpp-seek { flex: 1; min-width: 48px; }
+.wpp-vctl .wpp-vol { flex: none; width: 64px; }
+.wpp-bigplay {
+  position: absolute; top: 50%; left: 50%; display: grid; place-items: center; width: 64px; height: 64px;
+  margin: -32px 0 0 -32px; padding: 0; color: var(--wpp-control-fg); background: var(--wpp-bigplay-bg);
+  border: 0; border-radius: 50%; cursor: pointer;
+}
+.wpp-bigplay:hover { background: var(--wpp-bigplay-hover); }
+.wpp-vid:not(.wpp-paused) .wpp-bigplay { display: none; }
+.wpp-vid:fullscreen .wpp-vctl { left: 32px; right: 32px; bottom: 24px; padding: 8px 16px; font-size: calc(var(--wpp-font-size) + 2px); }
+@container (max-width: 320px) { .wpp-vctl .wpp-vol, .wpp-vctl .wpp-time { display: none; } }
+
+/* ---- A sound: a round play/pause button over its icon. Its waveform and time pop up below it
+   when it starts, and stay while it plays or is paused partway (or while the keyboard is in them). */
+.wpp-aud { position: absolute; display: grid; place-items: center; }
+.wpp-aud-pp {
+  display: grid; place-items: center; pointer-events: auto;
+  height: 100%; aspect-ratio: 1; min-width: var(--wpp-audio-size); min-height: var(--wpp-audio-size); max-height: 96px;
+  padding: 0; color: var(--wpp-control-fg); background: var(--wpp-audio-button-bg);
+  border: 0; border-radius: 50%; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); cursor: pointer;
+}
+.wpp-aud-pp:hover { background: var(--wpp-bigplay-hover); }
+.wpp-aud-bar {
+  position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 12px; pointer-events: auto;
+  background: var(--wpp-control-bg); border-radius: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25);
+  --pop: -6px;
+  opacity: 0; visibility: hidden; translate: 0 var(--pop);
+  transition: opacity .18s ease, translate .18s ease, visibility .18s;
+}
+.wpp-aud.wpp-above .wpp-aud-bar { top: auto; bottom: calc(100% + 6px); --pop: 6px; }
+.wpp-aud.wpp-left .wpp-aud-bar { left: 0; transform: none; }
+.wpp-aud.wpp-right .wpp-aud-bar { left: auto; right: 0; transform: none; }
+.wpp-aud.wpp-active .wpp-aud-bar, .wpp-aud.wpp-always .wpp-aud-bar, .wpp-aud-bar:focus-within {
+  opacity: 1; visibility: visible; translate: 0 0;
+}
+.wpp-wave { position: relative; flex: none; width: var(--wpp-audio-wave); height: 20px; cursor: pointer; touch-action: none; }
+.wpp-wave svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wpp-wave-base { fill: var(--wpp-track); }
+.wpp-wave-played { fill: var(--wpp-accent); clip-path: inset(0 100% 0 0); }
+/* The time under the pointer while scrubbing. */
+.wpp-wave-tip {
+  position: absolute; bottom: calc(100% + 10px); translate: -50% 0; padding: 2px 6px; pointer-events: none;
+  color: var(--wpp-control-fg); font-size: var(--wpp-font-size); font-variant-numeric: tabular-nums; white-space: nowrap;
+  background: var(--wpp-audio-button-bg); border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3);
+}
+.wpp-aud-seek { flex: none; width: var(--wpp-audio-wave); }
+
+@media (prefers-reduced-motion: reduce) { .wpp-vctl, .wpp-aud-bar { transition: none; } }

@@ -134,7 +134,8 @@ impl PptxPlayer {
     }
 
     /// Events since the last call (JSON array): `play`, `toggle`, `stop` (media), `open` (a
-    /// link), `end`.
+    /// link), `end`; `clips` (a new slide's sound and video shapes, each like a `play` event) and
+    /// `clipShown` (one of them appears or disappears); `need` and `ready` (slide by slide).
     pub fn events(&mut self) -> String {
         serde_json::Value::Array(self.p.take_events()).to_string()
     }

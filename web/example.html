@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>web-pptx-player example</title>
+<!--
+  A plain page that plays a .pptx with web-pptx-player: choose the file (and the fonts its slides
+  use) on your computer, or give their addresses:
+
+    example.html?deck=talk.pptx&fonts=fonts/Carlito-Regular.ttf,fonts/Carlito-Bold.ttf
+
+  Serve it from the build folder (dist/mixed) over HTTP: browsers don't run module workers from
+  file:// pages. For example: `python -m http.server` in dist/mixed, then http://localhost:8000/example.html
+-->
+<link rel="stylesheet" href="media.css">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }   /* the panels below set display */
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #1a1a1a; background: #f2f2f2; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px; }
+  h1 { margin: 0 0 16px; font-size: 20px; }
+  .pick { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; margin-bottom: 16px; }
+  .pick label { display: grid; gap: 4px; font-size: 14px; }
+  .stage { position: relative; background: #000; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .stage canvas:focus { outline: none; }
+  .stage:has(canvas:focus-visible) { outline: 3px solid #4c9ffe; outline-offset: 2px; }
+  .end { position: absolute; inset: 0; display: grid; place-content: center; gap: 12px; background: #fff; text-align: center; }
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; }
+  button { padding: 8px 16px; font: inherit; border: 1px solid #888; border-radius: 6px; background: #fff; cursor: pointer; }
+  .count { font-variant-numeric: tabular-nums; }
+  .error { color: #b00020; }
+</style>
+</head>
+<body>
+<main>
+  <h1>web-pptx-player</h1>
+  <div class="pick" id="pick">
+    <label>Presentation (.pptx) <input type="file" id="deck-file" accept=".pptx,.ppsx,.potx"></label>
+    <label>Fonts (optional) <input type="file" id="font-files" accept=".ttf,.otf,.ttc" multiple></label>
+    <button type="button" id="open">Play</button>
+  </div>
+  <p class="error" id="error" hidden></p>
+  <div class="stage" id="stage">
+    <canvas id="canvas" tabindex="0" aria-label="Slide"></canvas>
+    <div id="media"></div>
+    <div class="end" id="end" hidden><strong>End of the presentation</strong><button type="button" id="again">Play again</button></div>
+  </div>
+  <div class="bar">
+    <button type="button" id="prev">‹ Previous</button>
+    <span class="count" id="count" aria-live="polite"></span>
+    <button type="button" id="next">Next ›</button>
+  </div>
+</main>
+
+<script type="module">
+import { PlayerWorker } from './player.js';
+import { MediaLayer } from './media.js';
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const fail = err => { $('error').textContent = String((err && err.message) || err); $('error').hidden = false; };
+const fetchBytes = async url => {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+  return res.arrayBuffer();
+};
+
+async function play(deck, fonts) {
+  $('pick').hidden = true;
+  const canvas = $('canvas');
+  const width = () => Math.min(1920, Math.round($('stage').clientWidth * devicePixelRatio));
+  const player = new PlayerWorker();
+  player.onError = fail;
+
+  // Sound and video: the presentation's own files, played by the browser.
+  const media = new MediaLayer($('media'), {
+    bytes: id => player.mediaData(id),
+    report: (id, state) => player.mediaState(id, state),
+    activate: ev => player.click(ev.rect[0] + ev.rect[2] / 2, ev.rect[1] + ev.rect[3] / 2),
+  });
+
+  let ended = false;
+  player.onEvents = events => {
+    media.handle(events);
+    for (const ev of events) {
+      if (ev.type === 'open') window.open(ev.url, '_blank', 'noopener,noreferrer');
+      if (ev.type === 'end') { ended = true; $('end').hidden = false; }
+    }
+  };
+  player.onStatus = st => { $('count').textContent = st.position !== null ? `Slide ${st.position + 1} of ${st.total}` : ''; };
+  player.onPointer = clickable => { canvas.style.cursor = clickable ? 'pointer' : 'default'; };
+
+  player.init({ canvas, deck, fonts, width: width() });
+  const opened = await player.step('deck');
+  $('stage').style.aspectRatio = `${opened.info.width} / ${opened.info.height}`;
+  new ResizeObserver(() => player.resize(width())).observe($('stage'));
+  player.prepare();
+  await player.step('frame');
+  player.start();
+  canvas.focus();
+
+  // Clicks and keys go to the player.
+  const at = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+  canvas.addEventListener('click', e => { if (!ended) player.click(...at(e)); });
+  canvas.addEventListener('mousemove', e => player.pointer(...at(e)));
+  const back = () => { ended = false; $('end').hidden = true; player.prev(); };
+  $('next').addEventListener('click', () => { if (!ended) player.next(); });
+  $('prev').addEventListener('click', back);
+  $('again').addEventListener('click', () => { ended = false; $('end').hidden = true; player.goto(player.info.order[0]); canvas.focus(); });
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || media.ownsKey(e.target)) return;
+    if (e.target instanceof Element && e.target.closest('button, input')) return;
+    if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { if (!ended) player.next(); }
+    else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) back();
+    else return;
+    e.preventDefault();
+  });
+}
+
+$('open').addEventListener('click', async () => {
+  const file = $('deck-file').files[0];
+  if (!file) return fail('Choose a .pptx file first.');
+  const fonts = await Promise.all([...$('font-files').files].map(f => f.arrayBuffer()));
+  play(await file.arrayBuffer(), fonts).catch(fail);
+});
+if (params.get('deck')) {
+  const fontUrls = (params.get('fonts') || '').split(',').filter(Boolean);
+  Promise.all([fetchBytes(params.get('deck')), Promise.all(fontUrls.map(fetchBytes))])
+    .then(([deck, fonts]) => play(deck, fonts))
+    .catch(fail);
+}
+</script>
+</body>
+</html>

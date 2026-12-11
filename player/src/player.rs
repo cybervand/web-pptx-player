@@ -106,6 +106,9 @@ pub struct Player {
     voices: HashMap<u32, MediaClip>,
     /// What the page reports about each voice.
     voice_state: HashMap<u32, Voice>,
+    /// Whether each media shape on the current slide is showing, as last told to the page
+    /// (`clipShown` events).
+    clip_shown: HashMap<u32, bool>,
     events: Vec<Value>,
     end_sent: bool,
     /// The current slide's latest picture.
@@ -159,6 +162,7 @@ impl Player {
             last_viewed: None,
             voices: HashMap::new(),
             voice_state: HashMap::new(),
+            clip_shown: HashMap::new(),
             events: vec![],
             end_sent: false,
             slide_frame: None,
@@ -679,6 +683,7 @@ impl Player {
         }
         self.show_media();
         self.run_media_cues();
+        self.clip_visibility(now);
         if self.state.ended {
             if !self.end_sent {
                 self.end_sent = true;
@@ -809,6 +814,17 @@ impl Player {
         for id in stop {
             self.stop_voice(id);
         }
+        // The slide's sound and video shapes, so the page can put controls on them before they play.
+        let clips: Vec<Value> = match cur {
+            Some(i) => slide_media(&self.doc, i)
+                .into_iter()
+                .filter(|(id, ..)| !shape_hidden(&self.doc, i, *id))
+                .map(|(id, rect, clip)| self.media_json("clip", id.0, &clip, Some(rect), false))
+                .collect(),
+            None => vec![],
+        };
+        self.events.push(json!({"type": "clips", "slide": cur, "clips": clips}));
+        self.clip_shown.clear();
         if let Some(media) = sound {
             let clip = MediaClip { media, volume: 1.0, loop_play: sound_loop, ..Default::default() };
             self.play(TRANSITION_SOUND, &clip, None, true);
@@ -858,10 +874,15 @@ impl Player {
     /// A media event for the page: what to play (`media`, an embedded item; `link`, an external
     /// file), where (`rect`, fractions of the slide; none for sound only) and how.
     fn media_event(&mut self, kind: &str, id: u32, clip: &MediaClip, rect: Option<Xfrm>, auto: bool) {
+        let ev = self.media_json(kind, id, clip, rect, auto);
+        self.events.push(ev);
+    }
+
+    fn media_json(&self, kind: &str, id: u32, clip: &MediaClip, rect: Option<Xfrm>, auto: bool) -> Value {
         let (sw, sh) = slide_wh(&self.doc);
         let item = self.doc.media(clip.media);
         let rect = rect.map(|x| [x.x / sw, x.y / sh, x.w / sw, x.h / sh]);
-        self.events.push(json!({
+        json!({
             "type": kind, "id": id, "media": clip.media.0, "name": item.map(|m| m.name.as_str()).unwrap_or(""),
             "contentType": item.map(|m| m.content_type.as_str()).unwrap_or(""),
             "link": item.and_then(|m| m.link.as_deref()),
@@ -870,7 +891,37 @@ impl Player {
             "volume": clip.volume, "loop": clip.loop_play, "rewind": clip.rewind, "fullScreen": clip.full_screen,
             "trimStart": clip.trim_start_ms, "trimEnd": clip.trim_end_ms, "fadeIn": clip.fade_in_ms, "fadeOut": clip.fade_out_ms,
             "hideWhenStopped": clip.hide_while_not_playing,
-        }));
+        })
+    }
+
+    /// Tell the page when a media shape on the current slide appears or disappears: an entrance or
+    /// exit animation, or a clip hidden while it isn't playing (`clipShown`).
+    fn clip_visibility(&mut self, now: f64) {
+        if self.state.ended {
+            return;
+        }
+        let i = self.state.slide;
+        let media: Vec<(ShapeId, MediaClip)> =
+            slide_media(&self.doc, i).into_iter().filter(|(id, ..)| !shape_hidden(&self.doc, i, *id)).map(|(id, _, c)| (id, c)).collect();
+        if media.is_empty() {
+            return;
+        }
+        self.tl();
+        let Some((_, tl)) = &self.tl else { return };
+        let (step, plays, stamps) = (self.state.step, self.state.trigger_plays(), self.state.trigger_stamps());
+        let t = if self.state.playing { now - self.step_start } else { 0.0 };
+        let changes: Vec<(u32, bool)> = media
+            .iter()
+            .filter_map(|(id, clip)| {
+                let a = tl.state_ordered(*id, None, step, t, &plays, &stamps);
+                let shown = a.visible && a.opacity > 0.0 && !clip.hidden_during_show(self.voice_live(id.0));
+                (self.clip_shown.get(&id.0) != Some(&shown)).then_some((id.0, shown))
+            })
+            .collect();
+        for (id, shown) in changes {
+            self.clip_shown.insert(id, shown);
+            self.events.push(json!({"type": "clipShown", "id": id, "shown": shown}));
+        }
     }
 
     fn voice_live(&self, id: u32) -> bool {
@@ -1189,6 +1240,11 @@ fn slide_media(doc: &Presentation, index: usize) -> Vec<(ShapeId, Xfrm, MediaCli
             _ => None,
         })
         .collect()
+}
+
+/// Whether shape `id` on slide `index` is hidden (Selection pane: not in the show at all).
+fn shape_hidden(doc: &Presentation, index: usize, id: ShapeId) -> bool {
+    doc.slides.get(index).and_then(|s| s.shapes.iter().find(|sh| sh.id == id)).is_some_and(|sh| sh.hidden)
 }
 
 fn media_rect(doc: &Presentation, index: usize, id: ShapeId) -> Option<Xfrm> {
