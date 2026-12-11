@@ -1,100 +1,144 @@
 # web-pptx-player
 
-Plays PowerPoint slide shows (`.pptx`) in the browser: the show, not the editor. Animations,
-transitions including Morph, sound and video, links, triggers, hidden slides and automatic timings
-play as they do in PowerPoint. It is written in Rust and runs as WebAssembly. A page gives it the
-file and the fonts, draws its pictures on a canvas, and plays its sound and video with the
-browser's own `<audio>` and `<video>`.
+**Play PowerPoint presentations in a web browser.**
 
-It is built from [DeckCraft](https://github.com/storytold/deckcraft)'s document model, `.pptx`
-reader, text layout, animation and renderer, without its editor (see [NOTICE](NOTICE)).
+web-pptx-player opens a `.pptx` file and plays it like PowerPoint's slide show: slide by slide,
+with animations, transitions, sound and video. It only plays presentations; it can't edit them.
 
-**Status:** early. It plays a full test deck correctly, but the API will still change, and the
-example page and a public test deck are not in this repository yet.
+It is written in Rust and runs in the browser as WebAssembly. No plugin is needed, and nothing is
+converted on a server.
 
-## What it does
+> **Status: early.** It plays our full test presentation correctly, but the API will still
+> change. An example page and a test presentation are not in the repository yet.
 
-- **Draws** shapes, text (shaping, right-to-left, bullets, autofit), tables, charts, pictures
-  (PNG, JPEG, GIF, WebP, TIFF, BMP, EMF/WMF and SVG), gradients, patterns and effects, on the CPU
-  into an RGBA picture.
-- **Plays** the slide show: click steps, triggered animations, transitions, Morph, timings and
-  hyperlinks, with the same logic as DeckCraft's slide show.
-- **Sound and video are not decoded in WebAssembly.** The player emits events (`play`, `toggle`,
-  `stop`, with position, volume, trim, loop) and the page plays them with media elements. This
-  keeps the download small and uses the browser's codecs.
-- **Fonts come from the page** (`addFont`). None are compiled in, apart from a last-resort face.
-- **Runs in a Web Worker** on an `OffscreenCanvas` (`drawOffscreen`), so drawing never blocks the
-  page.
-- **GPU mode** (`setGpu`): the page draws with WebGL2. Pictures are numbered textures, uploaded
-  straight from the player's memory, and a transition comes as layers of textured triangles
-  (`transition`), so the GPU composes it at full frame rate.
-- **Slide-by-slide loading:** open a `.pptx` whose pictures are left out, then hand each slide's
-  pictures in as they arrive (`slideMedia`, `setMedia`). A slide waits until its pictures are
-  there, so it is never shown half-drawn.
+## What it can do
 
-**Not yet:** text inside SVG pictures (outlined lettering is drawn), animated GIFs (first frame),
-moving animated shapes on the GPU (animations are drawn on the CPU, about 36–39 frames/s at
-1920 px), and choosing fonts for other writing systems automatically.
+- **Slides:** shapes, text, tables, charts, gradients, shadows and other effects, and pictures
+  (PNG, JPEG, GIF, WebP, TIFF, BMP, EMF, WMF and SVG).
+- **Slide show:** clicks, animations, triggers, transitions (Morph included), automatic timings,
+  hyperlinks and hidden slides.
+- **Sound and video:** played by the browser's own `<audio>` and `<video>` elements. The player
+  tells your page what to play, where on the slide, and how (volume, loop, trimming).
+- **Fonts:** your page provides the font files the presentation uses. None are built in, apart
+  from one fallback.
+- **Smooth playback:**
+  - it can run in a Web Worker, so it never blocks your page;
+  - transitions can be drawn with WebGL2.
+- **Fast start:** it can open a presentation without its pictures, then take each slide's
+  pictures as they download.
 
-## Size
+**Not supported yet:**
 
-About **2.8 MB gzipped** (7.2 MB unpacked) for the `.wasm` and its `.js`, with the build below.
+- text inside SVG pictures (text converted to outlines works);
+- moving GIFs (only the first frame is shown);
+- picking fonts for other writing systems by itself (your page has to provide them).
 
-## Layout
+**Size:** about 2.8 MB to download (gzipped).
 
-| Path | What |
+## How it works
+
+1. Your page loads the player and gives it the `.pptx` file and the fonts.
+2. On every animation frame, your page asks the player for the next picture and draws it on a
+   `<canvas>`.
+3. Clicks and key presses go to the player, which works out what happens next, just as PowerPoint
+   would.
+4. When something has to happen outside the canvas, the player reports an event and your page
+   handles it:
+   - a sound or video to play or stop;
+   - a web link to open;
+   - the end of the presentation.
+
+## Using it in a page
+
+```js
+import init, { PptxPlayer, addFont } from './web-pptx-player.js';
+
+const load = async url => new Uint8Array(await (await fetch(url)).arrayBuffer());
+
+await init();                                       // loads web-pptx-player_bg.wasm
+addFont(await load('fonts/Carlito-Regular.ttf'));   // fonts first, then the presentation
+const player = new PptxPlayer(await load('presentation.pptx'));
+
+const canvas = document.querySelector('canvas');
+const ctx = canvas.getContext('2d');
+const [width, height] = player.size(1280);          // the picture size for 1280 px wide
+canvas.width = width;
+canvas.height = height;
+const now = () => performance.now() / 1000;         // the player counts in seconds
+
+function tick() {
+  if (player.frame(now(), width)) player.draw(ctx);
+  for (const event of JSON.parse(player.events())) {
+    // event.type is "play", "toggle" or "stop" (sound and video), "open" (a link) or "end"
+  }
+  requestAnimationFrame(tick);
+}
+
+canvas.addEventListener('click', e =>
+  player.click(e.offsetX / canvas.clientWidth, e.offsetY / canvas.clientHeight, now()));
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') player.next(now());
+  if (e.key === 'ArrowLeft') player.prev(now());
+});
+tick();
+```
+
+**The main calls:**
+
+| Call | What it does |
 | --- | --- |
-| `player/` | The browser player (`web-pptx-player`): the show (`src/player.rs`) and the page's handle (`src/web.rs`, wasm-bindgen) |
-| `crates/model` | The document model: presentations, masters, layouts, slides, shapes, text, themes |
-| `crates/pptx` | `.pptx` import and export (over craft-libs' `craft-pptx`) |
-| `crates/render` | The renderer (vello_cpu): fills, outlines, effects, pictures, text, tables, charts |
-| `crates/text`, `crates/fonts` | Text layout and shaping; the font database |
-| `crates/anim` | Show timing: animation sequences, per-shape state over time, transitions |
-| `crates/geom`, `crates/color` | Geometry and preset shapes; colour and theme colours |
-| `vendor/craft-libs/drawingml` | craft-libs' DrawingML crate with one fix (SVG-only pictures), until it is upstream |
+| `addFont(bytes)` | Adds a font file (TTF, OTF or TTC). Call it before opening a presentation. |
+| `new PptxPlayer(bytes)` | Opens a presentation. |
+| `info()` | The slide size, the slides, their click steps and the fonts used (JSON). |
+| `size(width)` | The picture's size in pixels for a canvas that wide: `[width, height]`. |
+| `frame(now, width)` | Moves the show on to time `now`. Returns true when there is a new picture. |
+| `draw(ctx)`, `drawOffscreen(ctx)` | Puts the picture on a canvas, or on an `OffscreenCanvas` in a Web Worker. |
+| `next(now)`, `prev(now)`, `goto(index, now)` | Moves forward, back, or to a slide. |
+| `click(x, y, now)` | A click on the slide (x and y from 0 to 1). It works like a click in PowerPoint: it follows a link, starts a video or a trigger, or moves on. |
+| `pointer(x, y, now)` | Whether a click there would do something, to show a hand cursor. |
+| `events()` | What happened since the last call (JSON list). |
+| `status()` | Which slide and step the show is at, and whether it has ended (JSON). |
+| `mediaState(id, state)` | Tells the player that a sound or video is stopped (0), playing (1) or paused (2). |
+
+Times are in seconds, and results with JSON are strings. The other calls, for WebGL2 drawing
+(`setGpu`, `pictureId`, `textureSize`, `texturePtr`, `transition`) and for loading pictures slide
+by slide (`slideMedia`, `setMedia`), are described in [`player/src/web.rs`](player/src/web.rs).
 
 ## Building
 
-Needs Docker and PowerShell 7. Nothing else is installed; Rust and Trunk run in a container.
+You need Docker and PowerShell 7. Rust and the other build tools run inside a container, so
+nothing else is installed.
 
 ```powershell
-pwsh -File player/build.ps1          # -> dist/mixed: web-pptx-player_bg.wasm, web-pptx-player.js, manifest.json
+pwsh -File player/build.ps1
 ```
 
-The first build takes several minutes; later builds reuse the cache in Docker volumes
-(`web-pptx-player-*`). Tests run natively:
+This writes `web-pptx-player_bg.wasm`, `web-pptx-player.js` and `manifest.json` to
+`dist/mixed`. The first build takes several minutes; later ones are faster.
+
+To run the tests (needs Rust):
 
 ```sh
 cargo test --workspace
 ```
 
-## Using it from a page
+## What's in the repository
 
-```js
-import init, { PptxPlayer, addFont } from './web-pptx-player.js';
+| Folder | What it is |
+| --- | --- |
+| `player/` | The player: the slide show (`src/player.rs`) and the calls your page uses (`src/web.rs`) |
+| `crates/pptx` | Reads (and writes) `.pptx` files |
+| `crates/model` | The presentation in memory: slides, shapes, text, themes |
+| `crates/render` | Draws slides into pictures |
+| `crates/text`, `crates/fonts` | Lays out text; finds and reads fonts |
+| `crates/anim` | Timing of animations and transitions |
+| `crates/geom`, `crates/color` | Shapes and sizes; colours |
+| `vendor/craft-libs/drawingml` | A library from craft-libs with one fix, until the fix is in craft-libs itself |
 
-await init();
-for (const font of fontFiles) addFont(new Uint8Array(font));   // before opening the deck
-const player = new PptxPlayer(new Uint8Array(pptxBytes));
-const info = JSON.parse(player.info());                          // slide size, slides, steps, fonts
+## Credits and license
 
-function tick() {
-  const now = performance.now() / 1000;
-  if (player.frame(now, canvas.width)) player.draw(ctx);        // or drawOffscreen in a worker
-  for (const ev of JSON.parse(player.events())) handle(ev);       // play/toggle/stop media, open links, end
-  requestAnimationFrame(tick);
-}
-canvas.onclick = e => player.click(e.offsetX / canvas.clientWidth, e.offsetY / canvas.clientHeight, performance.now() / 1000);
-document.onkeydown = e => e.key === 'ArrowRight' ? player.next(performance.now() / 1000) : null;
-tick();
-```
+The libraries in `crates/` come from [DeckCraft](https://github.com/storytold/deckcraft), an
+open-source presentation app. web-pptx-player is a separate project and is not made by the
+DeckCraft team. [NOTICE](NOTICE) lists what came from where and what was changed.
 
-The full API is in [`player/src/web.rs`](player/src/web.rs): `status`, `prepare`, `busy`,
-`size`, `next`, `prev`, `goto`, `pointer`, `mediaData`, `mediaType`, `mediaState`, and the GPU
-(`setGpu`, `pictureId`, `textureSize`, `texturePtr`, `transition`) and slide-by-slide
-(`slideMedia`, `setMedia`) calls. Strings carry JSON; times are seconds.
-
-## License
-
-MIT OR Apache-2.0, at your option. The crates from DeckCraft and craft-libs keep their authors'
-copyright; see [NOTICE](NOTICE).
+License: MIT or Apache-2.0, whichever you prefer.
