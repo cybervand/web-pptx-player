@@ -153,10 +153,9 @@ pub fn gradient(f: &El) -> Gradient {
 pub fn blip_fill(src: &mut dyn Source, bf: &El) -> Option<PictureFill> {
     let blip = bf.child(Local("blip"));
     let media = blip.and_then(|b| media_ref(src, b));
-    // A picture can have only an SVG: no `r:embed` on the blip, just `asvg:svgBlip`. PowerPoint
-    // saves a PNG beside every SVG it inserts, but other tools don't (some templates' layouts have
-    // SVG-only pictures), and PowerPoint shows them. Such a picture is kept with the SVG as
-    // its picture too, below.
+    // A picture can have only an SVG: no `r:embed` on the blip, just `asvg:svgBlip`. Current
+    // PowerPoint (Microsoft 365) saves every SVG it inserts that way; older versions add a PNG
+    // copy. Such a picture is kept with the SVG as its picture too, below.
     let svg_only = media.is_none();
     let mut pf = PictureFill {
         media: media.unwrap_or_default(),

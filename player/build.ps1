@@ -21,7 +21,9 @@ Output: <Out> (default dist\<variant> in this checkout)
   web-pptx-player_bg.wasm, web-pptx-player.js   the player and its JavaScript glue
   worker.js, player.js, media.js, media.css      the page side (web/): the player in a Web Worker,
                                                  and sound and video with their controls
-  example.html                                   a plain page that plays a .pptx
+  example.html                                   a plain page that plays a .pptx you choose
+  sample.html, sample/                           the sample presentation, its fonts, and a page
+                                                 that plays it
   manifest.json                                  the player's file sizes, plain and gzipped, for a
                                                  page that shows download progress
 
@@ -79,7 +81,8 @@ start=`$(date +%s)
 CARGO_BUILD_JOBS=$Jobs trunk build --release --config /tmp/Trunk.toml --dist /tmp/dist /tmp/index.html 2>&1 | grep -v '^\s*Compiling ' | tail -n 15
 echo "build took `$(( `$(date +%s) - start )) s"
 cp /tmp/dist/web-pptx-player_bg.wasm /tmp/dist/web-pptx-player.js /out/
-cp /src/web/worker.js /src/web/player.js /src/web/media.js /src/web/media.css /src/web/example.html /out/
+cp /src/web/worker.js /src/web/player.js /src/web/media.js /src/web/media.css /src/web/example.html /src/web/sample.html /out/
+mkdir -p /out/sample/fonts && cp /src/sample/web-pptx-player-sample.pptx /out/sample/ && cp /src/sample/assets/fonts/*.ttf /out/sample/fonts/
 w=`$(stat -c %s /out/web-pptx-player_bg.wasm); j=`$(stat -c %s /out/web-pptx-player.js)
 wg=`$(gzip -6 -c /out/web-pptx-player_bg.wasm | wc -c); jg=`$(gzip -6 -c /out/web-pptx-player.js | wc -c)
 v=`$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)

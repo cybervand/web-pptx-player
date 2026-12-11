@@ -1,0 +1,20 @@
+New presentation, 16:9, theme fonts Calibri Light / Calibri
+Icons: rocket, headphones, film, image, globe, sparkles (SVG, and PNG copies)
+Deck: web-pptx-player-sample.pptx, 16 slides (1 hidden), 2.9 MB
+Reference pictures: reference\slide-01.png … slide-16.png (1920 × 1080)
+   1  web-pptx-player sample                        transition: Fade          animations:  0
+   2  Fonts                                         transition: PushLeft      animations:  0
+   3  Text formatting and lists                     transition: WipeLeft      animations:  0
+   4  Languages and writing systems                 transition: FadeSmoothly  animations:  0
+   5  Colours and fills                             transition: RippleCenter  animations:  0
+   6  Pictures, icons and a table                   transition: GalleryLeft   animations:  0
+   7  Chart and SmartArt                            transition: CubeLeft      animations:  0
+   8  Animations: entrance, emphasis and exit       transition: Curtains      animations:  8
+   9  Animations: point by point                    transition: Fracture      animations:  5
+  10  Transition: Morph (1 of 2)                    transition: Fade          animations:  0
+  11  Transition: Morph (2 of 2)                    transition: Morph         animations:  0
+  12  Sound                                         transition: VortexLeft    animations:  1
+  13  Video                                         transition: Fade          animations:  1
+  14  Links and buttons                             transition: PushUp        animations:  0
+  15  A hidden slide                                transition:               animations:  0  (hidden)
+  16  (no title)                                    transition: Fade          animations:  0

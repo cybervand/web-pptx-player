@@ -32,6 +32,20 @@ unchanged as pinned dependencies.
 
 Third-party material
 
+The sample presentation (sample/) is made of open material; each folder under sample/assets/ has a
+README.md with the details:
+- Photos (sample/assets/images): Moraine Lake by Gorgo; Earthrise and The Blue Marble by NASA.
+  Public domain, from Wikimedia Commons.
+- Music (sample/assets/audio/mountain-king.mp3): Grieg, In the Hall of the Mountain King, Musopen
+  Symphony Orchestra. Public domain. The chime is made by sample/fetch-assets.ps1 (CC0).
+- Video (sample/assets/video): Big Buck Bunny, (c) copyright 2008, Blender Foundation,
+  www.bigbuckbunny.org, Creative Commons Attribution 3.0. Cut to 10 s and re-encoded.
+- Icons (sample/assets/icons): Lucide, ISC licence (some from Feather, MIT); stroke colour set.
+- Fonts (sample/assets/fonts): Carlito, Liberation Sans, Liberation Mono, Merriweather and Noto
+  Sans Arabic, SIL Open Font License 1.1, licence texts alongside.
+
+The player itself:
+
 - Ubuntu Light, the fonts crate's last-resort face (through the epaint_default_fonts crate):
   Ubuntu Font Licence 1.0.
 - Test fonts in crates/render/tests/fixtures and crates/fonts/tests/fixtures (colr-squares.ttf,

@@ -6,8 +6,8 @@ web-pptx-player is a powerpoint pptx player: it can handle slides, animations, t
 It is written in Rust and runs in the browser as WebAssembly. No plugin is needed, and nothing is
 converted on a server.
 
-> **Status: early.** It plays our full test presentation correctly, but the API will still
-> change. A test presentation is not in the repository yet.
+> **Status: early.** It plays its full sample presentation correctly, but the API will still
+> change.
 
 ## What it can do
 
@@ -48,11 +48,16 @@ converted on a server.
    - a sound or video to play or stop, which `media.js` plays and puts controls on;
    - a web link to open, and the end of the presentation, which your page handles.
 
-## Using it in a page
+## Try it
 
-The build puts everything a page needs in `dist/mixed`, including `example.html`, a complete
-page that plays a `.pptx` you choose. Serve the folder over HTTP (browsers don't run these from
-`file://`) and open `example.html`.
+The build puts everything in `dist/mixed`. Serve that folder over HTTP (browsers don't run these
+from `file://`), for example with `python -m http.server`, and open:
+
+- `sample.html`: the [sample presentation](sample/), made of open photos, music and video, with
+  everything the player can do;
+- `example.html`: a plain page that plays a `.pptx` you choose.
+
+## Using it in a page
 
 A page needs a canvas with an empty element over it for the sound and video controls:
 
@@ -103,7 +108,7 @@ document.addEventListener('keydown', e => {
 | File | What it does |
 | --- | --- |
 | `player.js` | `PlayerWorker`: runs the player in a Web Worker, drawing with WebGL2 where it can. Commands (`next`, `prev`, `goto`, `click`, `resize`, …) and answers (`onEvents`, `onStatus`, `status()`, `snapshot()`, …). |
-| `media.js` | `MediaLayer`: plays the sounds and videos and draws their controls. Options: videos that wait for the viewer (`holdAutoVideo`), the sound bar (`audio: { seek, waveform, timeFrom, alwaysShowBar }`), the texts (`labels`, for another language), and where media comes from (`source`, `bytes`). |
+| `media.js` | `MediaLayer`: plays the sounds and videos and draws their controls. Options: videos that wait for the viewer (`holdAutoVideo`), the sound bar (`audio: { bar, seek, waveform, timeFrom, alwaysShowBar }`, also changeable at any time with `setAudio`, e.g. `setAudio({ bar: false })` to turn the waveform bar off), the texts (`labels`, for another language), and where media comes from (`source`, `bytes`). |
 | `media.css` | The controls' look. Change it with CSS variables such as `--wpp-accent`, `--wpp-control-bg` and `--wpp-focus`. |
 | `worker.js` | The worker itself; `PlayerWorker` starts it. |
 
@@ -178,7 +183,8 @@ This writes to `dist/mixed`:
 
 - `web-pptx-player_bg.wasm` and `web-pptx-player.js`: the player;
 - `player.js`, `worker.js`, `media.js` and `media.css`: the page side;
-- `example.html`: the example page;
+- `example.html` and `sample.html`, with `sample/`: the example page, and the sample presentation
+  with its fonts and the page that plays it;
 - `manifest.json`: the player's file sizes, for a page that shows download progress.
 
 The first build takes several minutes; later ones are faster.
@@ -194,7 +200,8 @@ cargo test --workspace
 | Folder | What it is |
 | --- | --- |
 | `player/` | The player: the slide show (`src/player.rs`) and the calls your page uses (`src/web.rs`) |
-| `web/` | The page side: the player in a Web Worker, sound and video with their controls, the example page |
+| `web/` | The page side: the player in a Web Worker, sound and video with their controls, the example and sample pages |
+| `sample/` | The sample presentation, every file inside it, PowerPoint's pictures of its slides, and the scripts that make it |
 | `crates/pptx` | Reads (and writes) `.pptx` files |
 | `crates/model` | The presentation in memory: slides, shapes, text, themes |
 | `crates/render` | Draws slides into pictures |

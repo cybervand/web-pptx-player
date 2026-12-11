@@ -90,7 +90,10 @@ const DEFAULTS = {
   audio: {
     /** A play/pause button on each sound's icon. */
     controls: true,
-    /** A position control below the icon. */
+    /** The bar that pops up below the icon when the sound starts (position and time); false:
+     *  the play/pause button only. */
+    bar: true,
+    /** A position control in the bar. */
     seek: true,
     /** Show the position bar all the time, not only once the sound has started. */
     alwaysShowBar: false,
@@ -123,7 +126,7 @@ export class MediaLayer {
     this.wanted = new Map();     // clip id -> still wanted (a stop can arrive while its file is on the way)
     this.controls = new Map();   // clip id -> sound control { box, ev, sync }
     this.urls = new Map();       // media item -> Promise of an address
-    this.sounds = new Map();     // media item -> Promise of { url, peaks } (sounds with a waveform)
+    this.sounds = new Map();     // media item (+wave) -> Promise of { url, peaks, duration }
     this.blobs = [];             // blob: URLs to release
     this._onPageHide = () => this.destroy();
     window.addEventListener('pagehide', this._onPageHide);
@@ -139,6 +142,24 @@ export class MediaLayer {
         case 'clips': this.clips(ev); break;
         case 'clipShown': this.shown(ev.id, ev.shown); break;
       }
+    }
+  }
+
+  /**
+   * Change how sounds are shown, at any time (see `audio` in DEFAULTS): for example
+   * `setAudio({ bar: false })` for the play/pause button alone, with no bar popping up, or
+   * `setAudio({ waveform: false })` for a plain slider instead of the waveform. Sound controls
+   * already on the slide are redrawn; a sound that is playing goes on playing.
+   */
+  setAudio(options) {
+    this.o.audio = { ...this.o.audio, ...options };
+    for (const [id, c] of [...this.controls]) {
+      const hidden = c.box.hidden;
+      this._dropControl(id, c);
+      if (!this.o.audio.controls) continue;
+      this._soundControl(c.ev);
+      const again = this.controls.get(id);
+      if (again) again.box.hidden = hidden;
     }
   }
 
@@ -215,19 +236,24 @@ export class MediaLayer {
   clips(ev) {
     const sounds = (ev.clips || []).filter(c => !c.video && c.rect && onSlide(c.rect));
     const keep = new Set(sounds.map(c => c.id));
-    for (const [id, c] of this.controls) {
+    for (const [id, c] of [...this.controls]) {
       if (keep.has(id)) continue;
-      c.box.remove();
-      this.controls.delete(id);
+      this._dropControl(id, c);
       const v = this.voices.get(id);
-      if (v) {
-        v.ctl = null;
-        // Not playing (a sound can play on across slides): let it go.
-        if (!v.started) { v.el.removeAttribute('src'); this.voices.delete(id); }
-      }
+      // Not playing (a sound can play on across slides): let it go.
+      if (v && !v.started) { v.el.removeAttribute('src'); this.voices.delete(id); }
     }
     if (!this.o.audio.controls) return;
     for (const c of sounds) if (!this.controls.has(c.id)) this._soundControl(c);
+  }
+
+  /** Take a sound's control off the slide (the sound itself stays). */
+  _dropControl(id, c) {
+    c.box.remove();
+    if (c.detach) c.detach();
+    this.controls.delete(id);
+    const v = this.voices.get(id);
+    if (v && v.ctl === c) v.ctl = null;
   }
 
   shown(id, shown) {
@@ -377,8 +403,8 @@ export class MediaLayer {
       const s = from(), e = to(), len = e - s;
       const t = v && v.started ? Math.min(Math.max(v.el.currentTime, s), e) : (v && v.pendingSeek) ?? s;
       const f = len > 0 ? (t - s) / len : 0;
-      // Nothing to show below the icon: no position control and no time.
-      bar.hidden = !pos && (!len || len < a.timeFrom);
+      // Nothing to show below the icon: the bar is off, or has no position control and no time.
+      bar.hidden = !a.bar || (!pos && (!len || len < a.timeFrom));
       time.textContent = len ? span(t - s, len, len) : '';
       time.hidden = !len || len < a.timeFrom;
       if (pos) {
@@ -472,7 +498,9 @@ export class MediaLayer {
       if (!v && url) v = this._makeVoice(ev, url);
       if (!v) return;
       v.ctl = ctl;
-      for (const name of ['timeupdate', 'play', 'pause', 'ended', 'loadedmetadata', 'durationchange']) v.el.addEventListener(name, ctl.sync);
+      const events = ['timeupdate', 'play', 'pause', 'ended', 'loadedmetadata', 'durationchange'];
+      for (const name of events) v.el.addEventListener(name, ctl.sync);
+      ctl.detach = () => { for (const name of events) v.el.removeEventListener(name, ctl.sync); };
       ctl.sync();
     });
     ctl.sync();
@@ -480,10 +508,11 @@ export class MediaLayer {
 
   /** A sound's address and waveform: { url, peaks (0–1 per bar, or null), duration }. */
   _soundData(ev) {
-    if (!this.sounds.has(ev.media)) {
-      this.sounds.set(ev.media, (async () => {
+    const a = this.o.audio;
+    const key = `${ev.media}${a.seek && a.waveform ? '+wave' : ''}`;
+    if (!this.sounds.has(key)) {
+      this.sounds.set(key, (async () => {
         const url = await this._url(ev);
-        const a = this.o.audio;
         if (!url || !a.seek || !a.waveform) return { url, peaks: null, duration: 0 };
         try {
           const res = await fetch(url, url.startsWith('blob:') ? {} : this.o.fetchInit);
@@ -507,7 +536,7 @@ export class MediaLayer {
         }
       })());
     }
-    return this.sounds.get(ev.media);
+    return this.sounds.get(key);
   }
 
   // ---- A video's box and control bar ----

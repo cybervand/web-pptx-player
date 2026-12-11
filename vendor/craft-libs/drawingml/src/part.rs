@@ -162,8 +162,8 @@ mod tests {
         assert_eq!(part.written[0].1, "../media/missing.png");
     }
 
-    /// A picture with only an SVG (no `r:embed`, as some templates have them) is kept, with the
-    /// SVG as its picture; one with neither is still no fill.
+    /// A picture with only an SVG (no `r:embed`, as current PowerPoint saves them) is kept, with
+    /// the SVG as its picture; one with neither is still no fill.
     #[test]
     fn an_svg_only_picture_is_kept_with_the_svg_as_its_picture() {
         let el = parse(br#"<a:blipFill xmlns:a="A" xmlns:r="R" xmlns:asvg="S"><a:blip><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip r:embed="rId1"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></a:blipFill>"#).unwrap();
